@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+import subprocess
+import time
+from datetime import datetime
+import yagmail
+
+TARGET_SSID = "ACT102650094533"
+EMAIL_TO = "youarenootfull@gmail.com"
+
+# Gmail credentials (use APP PASSWORD)
+GMAIL_USER = "yourgmail@gmail.com"
+GMAIL_APP_PASSWORD = "YOUR_APP_PASSWORD"      # <-- replace
+
+def scan_wifi():
+    """Runs iwlist scan and extracts SSIDs"""
+    try:
+        result = subprocess.check_output(["sudo", "iwlist", "wlan0", "scan"], stderr=subprocess.STDOUT).decode()
+        ssids = []
+        for line in result.split("\n"):
+            line = line.strip()
+            if "ESSID" in line:
+                ssid = line.split(":")[1].replace('"', '')
+                if ssid:
+                    ssids.append(ssid)
+        return ssids
+    except Exception as e:
+        return []
+
+def send_alert(duplicates, all_ssids):
+    """Send email alert"""
+    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+    content = f"""
+Duplicate SSID Detected!
+
+Time: {timestamp}
+Target SSID: {TARGET_SSID}
+Number of duplicates: {len(duplicates)}
+
+Detected SSIDs:
+{all_ssids}
+    """
+
+    try:
+        yag = yagmail.SMTP(GMAIL_USER, GMAIL_APP_PASSWORD)
+        yag.send(
+            to=EMAIL_TO,
+            subject="Duplicate WiFi SSID Detected",
+            contents=content
+        )
+        print("Email alert sent!")
+    except Exception as e:
+        print("Error sending email:", e)
+
+def main():
+    print("Starting WiFi Duplicate Detector...")
+
+    while True:
+        ssids = scan_wifi()
+        print("Scanned SSIDs:", ssids)
+
+        duplicates = [s for s in ssids if s == TARGET_SSID]
+
+        if len(duplicates) > 1:
+            send_alert(duplicates, ssids)
+
+        time.sleep(300)   # 5 minutes
+
+if __name__ == "__main__":
+    main()
